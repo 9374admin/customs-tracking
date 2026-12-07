@@ -394,26 +394,21 @@ const CUSTOM_STEPS = ['transporte', 'legalizacao', 'detencao', 'sobrestadia', 'p
 
 const TERMINAL_ENTREGUE_STEPS = ['terminal']
 
-const stepOwners = ref({})
-function loadStepOwners() {
-  const raw = localStorage.getItem('step_owners')
-  stepOwners.value = raw ? JSON.parse(raw) : {}
-}
-loadStepOwners()
+const stepOwner = ref(localStorage.getItem('step_owner') || '')
 
-function getStepOwner(stepName) {
-  return stepOwners.value[stepName] || ''
+function getStepOwner() {
+  return stepOwner.value
 }
 
-async function editStepOwner(stepName) {
+async function editStepOwner() {
   try {
     const { value } = await ElMessageBox.prompt(
-      `Nome do responsável (${STEP_LABELS[stepName] || stepName}):`,
+      'Nome do responsável (todas as colunas):',
       'Definir Responsável',
-      { inputValue: getStepOwner(stepName), confirmButtonText: 'Salvar', cancelButtonText: 'Cancelar' }
+      { inputValue: stepOwner.value, confirmButtonText: 'Salvar', cancelButtonText: 'Cancelar' }
     )
-    stepOwners.value[stepName] = (value || '').trim()
-    localStorage.setItem('step_owners', JSON.stringify(stepOwners.value))
+    stepOwner.value = (value || '').trim()
+    localStorage.setItem('step_owner', stepOwner.value)
     feedback()
   } catch {}
 }
