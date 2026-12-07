@@ -90,7 +90,7 @@ router.post('/', auth, async (req, res) => {
     const maxSeq = await db.get('SELECT MAX(seq_no) as m FROM processes');
     const seqNo = (maxSeq.m || 0) + 1;
     const info = await db.run(
-      `INSERT INTO processes (seq_no, empresa, bl_number, container_number, prevista_date, fee_status, fee_amount, du_number, fecho, notes, navio, entregue_date, created_by, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO processes (seq_no, empresa, bl_number, container_number, prevista_date, fee_status, fee_amount, du_number, fecho, notes, navio, entregue_date, created_by, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [seqNo, empresa || '', bl_number || '', container_number || '', prevista_date || '', fee_status || '', fee_amount || '', du_number || '', fecho || '', notes || '', navio || '', entregue_date || '', req.user.id, req.user.id]
     );
     await ensureSteps(info.lastInsertRowid);
