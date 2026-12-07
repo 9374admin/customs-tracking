@@ -14,7 +14,7 @@
         <div style="display: flex; gap: 12px; align-items: center;">
           <el-input v-model="search" placeholder="Buscar por empresa, BL, contentor..." clearable style="width: 300px;" prefix-icon="Search" @input="debouncedSearch" />
           <el-select v-model="filterEmpresa" placeholder="Empresa" clearable filterable style="width: 200px;" @change="loadData">
-            <el-option v-for="e in empresas" :key="e" :label="e" :value="e" />
+            <el-option v-for="e in empresaGroups" :key="e" :label="e" :value="e" />
           </el-select>
         </div>
         <div style="display: flex; gap: 12px; align-items: center;">
@@ -26,6 +26,11 @@
           <el-button type="primary" @click="showCreate = true" v-if="auth.canEdit"><el-icon><Plus/></el-icon> Novo Processo</el-button>
           <el-button type="danger" @click="batchDelete" v-if="auth.isAdmin" :disabled="selectedRows.length === 0"><el-icon><Delete/></el-icon> Eliminar ({{ selectedRows.length }})</el-button>
         </div>
+      </div>
+
+      <div style="display: flex; gap: 6px; overflow-x: auto; padding: 6px 2px; margin-bottom: 10px; white-space: nowrap; border-bottom: 1px solid #ebeef5;">
+        <button :style="filterEmpresa === '' ? 'background: #006400; color: #fff; border: 1px solid #006400; font-weight: 700;' : 'background: #fff; color: #606266; border: 1px solid #dcdfe6;'" style="padding: 5px 14px; border-radius: 4px; cursor: pointer; font-size: 13px; flex-shrink: 0;" @click="setCompanyTab('')">Todos</button>
+        <button v-for="e in empresaGroups" :key="e" :style="filterEmpresa === e ? 'background: #006400; color: #fff; border: 1px solid #006400; font-weight: 700;' : 'background: #fff; color: #606266; border: 1px solid #dcdfe6;'" style="padding: 5px 14px; border-radius: 4px; cursor: pointer; font-size: 13px; flex-shrink: 0;" @click="setCompanyTab(e)">{{ e }}</button>
       </div>
 
       <div ref="topScrollbar" class="top-scrollbar" @scroll="onTopScroll">
@@ -79,7 +84,15 @@
             <span v-else style="font-size: 12px;">{{ row.navio }}</span>
           </template>
         </el-table-column>
-        <el-table-column v-for="step in STEP_NAMES" :key="step" :label="STEP_LABELS[step]" :width="step === 'du' ? 140 : 85" align="center">
+        <el-table-column v-for="step in STEP_NAMES" :key="step" :label="STEP_LABELS[step]" :width="step === 'du' ? 140 : 85" align="center" :class-name="getStepColClass(step)">
+          <template #header>
+            <div style="display: flex; flex-direction: column; align-items: center; line-height: 1.2;">
+              <span>{{ STEP_LABELS[step] }}</span>
+              <span v-if="isTerminalEntregue(step)" style="font-size: 10px; color: #006400; cursor: pointer; margin-top: 2px; font-weight: 700; max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" @click="editTerminalEntregueOwner" :title="terminalEntregueOwner || 'Definir responsável'">
+                {{ terminalEntregueOwner || 'Definir resp.' }}
+              </span>
+            </div>
+          </template>
           <template #default="{ row }">
             <div :style="step === 'du' ? 'display: flex; flex-direction: row; align-items: center; gap: 4px; justify-content: flex-start;' : 'display: flex; flex-direction: column; align-items: center;'">
               <el-input v-if="step === 'du' && auth.canEdit" v-model="row.du_number" size="small" placeholder="R..." style="width: 90px; font-size: 12px; flex-shrink: 0;" @change="saveDuNumber(row)" />
@@ -119,6 +132,48 @@
               <div :style="step === 'du' ? 'display: flex; gap: 4px; align-items: center;' : 'margin-top: 2px; display: flex; gap: 4px; align-items: center;'">
                 <el-icon :size="13" style="cursor: pointer; color: #409eff;" @click="openFileDialog(row.id, step)"><Paperclip /></el-icon>
                 <span v-if="fileCount(row.id, step)" style="font-size: 10px; color: #006400; font-weight: 600; cursor: pointer;" @click="openFileDialog(row.id, step)">{{ fileCount(row.id, step) }}</span>
+              </div>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="Data Entrega" width="110" align="center">
+          <template #default="{ row }">
+            <div style="display: flex; flex-direction: column; align-items: center;">
+              <el-date-picker v-model="row.entregue_date" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" size="small" style="width: 95px; font-size: 12px;" @change="saveEntregueDate(row)" v-if="auth.canEdit" />
+              <span v-else style="font-size: 12px;">{{ formatPrevista(row.entregue_date) }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="Entregue" width="95" align="center" class-name="step-entregue-col">
+          <template #header>
+            <div style="display: flex; flex-direction: column; align-items: center; line-height: 1.2;">
+              <span>Entregue</span>
+            </div>
+          </template>
+          <template #default="{ row }">
+            <div style="display: flex; flex-direction: column; align-items: center;">
+              <el-dropdown trigger="click" @command="(cmd) => updateStepInList(row, 'entregue', cmd)" v-if="auth.canEdit">
+                <el-tag :type="getEntregueTagType(row)" :style="getEntregueTagStyle(row)" style="cursor: pointer; min-width: 72px; text-align: center; display: inline-block; font-size: 12px; padding: 3px 6px;">
+                  {{ getEntregueStatusShort(row) }}
+                </el-tag>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="selecionar">Por escolher</el-dropdown-item>
+                    <el-dropdown-item command="agendada">Entrega agendada</el-dropdown-item>
+                    <el-dropdown-item command="concluida">Entrega concluída</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+              <el-tag v-else :type="getEntregueTagType(row)" :style="getEntregueTagStyle(row)" style="min-width: 72px; text-align: center; display: inline-block; font-size: 12px; padding: 3px 6px;">
+                {{ getEntregueStatusShort(row) }}
+              </el-tag>
+              <div v-if="getStepOperatedCode(row, 'entregue')" style="font-size: 9px; margin-top: 2px; line-height: 1.2; white-space: nowrap;">
+                <span style="color: #409eff; font-weight: 600;">{{ getStepOperatedCode(row, 'entregue') }}</span>
+                <span style="color: #c0c4cc;"> {{ getStepOperatedTime(row, 'entregue') }}</span>
+              </div>
+              <div style="margin-top: 2px; display: flex; gap: 4px; align-items: center;">
+                <el-icon :size="13" style="cursor: pointer; color: #409eff;" @click="openFileDialog(row.id, 'entregue')"><Paperclip /></el-icon>
+                <span v-if="fileCount(row.id, 'entregue')" style="font-size: 10px; color: #006400; font-weight: 600; cursor: pointer;" @click="openFileDialog(row.id, 'entregue')">{{ fileCount(row.id, 'entregue') }}</span>
               </div>
             </div>
           </template>
@@ -191,7 +246,7 @@
       </el-form>
       <template #footer>
         <el-button @click="showCreate = false">Cancelar</el-button>
-        <el-button type="primary" @click="createProcess" :loading="creating">Criar</el-button>
+        <el-button type="primary" @click="createProcess" :loading="creating">Confirmar</el-button>
       </template>
     </el-dialog>
 
@@ -247,6 +302,14 @@ const search = ref('')
 const filterEmpresa = ref('')
 const empresas = ref([])
 const empresaFilters = computed(() => empresas.value.map(e => ({ text: e, value: e })))
+const empresaGroups = computed(() => {
+  const groups = new Map()
+  for (const e of empresas.value) {
+    const key = (e || '').trim().split(/\s+/)[0]
+    if (key && !groups.has(key)) groups.set(key, true)
+  }
+  return Array.from(groups.keys())
+})
 function filterEmpresaMethod(value, row) { return row.empresa === value }
 const loading = ref(false)
 const showCreate = ref(false)
@@ -317,6 +380,32 @@ function debouncedSearch() {
 }
 
 const CUSTOM_STEPS = ['transporte', 'legalizacao', 'detencao', 'sobrestadia', 'porto', 'terminal']
+
+const TERMINAL_ENTREGUE_STEPS = ['terminal']
+const terminalEntregueOwner = ref(localStorage.getItem('terminal_entregue_owner') || '')
+
+function isTerminalEntregue(stepName) {
+  return TERMINAL_ENTREGUE_STEPS.includes(stepName)
+}
+
+function getStepColClass(stepName) {
+  if (stepName === 'terminal') return 'step-terminal-col'
+  if (stepName === 'entregue') return 'step-entregue-col'
+  return ''
+}
+
+async function editTerminalEntregueOwner() {
+  try {
+    const { value } = await ElMessageBox.prompt(
+      'Nome do responsável (Terminal e Entregue):',
+      'Definir Responsável',
+      { inputValue: terminalEntregueOwner.value, confirmButtonText: 'Salvar', cancelButtonText: 'Cancelar' }
+    )
+    terminalEntregueOwner.value = (value || '').trim()
+    localStorage.setItem('terminal_entregue_owner', terminalEntregueOwner.value)
+    feedback()
+  } catch {}
+}
 
 function isCustomStep(stepName) {
   return CUSTOM_STEPS.includes(stepName)
@@ -462,6 +551,38 @@ function saveDuNumber(row) {
   queueSync('field', { processId: row.id, field: 'du_number', value: row.du_number || '' })
 }
 
+function saveEntregueDate(row) {
+  feedback()
+  queueSync('field', { processId: row.id, field: 'entregue_date', value: row.entregue_date || '' })
+}
+
+function getEntregueStep(row) {
+  return row.steps?.find(s => s.step_name === 'entregue')
+}
+
+function getEntregueStatusShort(row) {
+  const status = getEntregueStep(row)?.status || 'selecionar'
+  return { selecionar: 'Sel.', agendada: 'Agendada', concluida: 'Concluída' }[status] || 'Sel.'
+}
+
+function getEntregueTagType(row) {
+  const status = getEntregueStep(row)?.status || 'selecionar'
+  if (status === 'concluida') return 'success'
+  if (status === 'agendada') return 'warning'
+  return ''
+}
+
+function getEntregueTagStyle(row) {
+  const status = getEntregueStep(row)?.status || 'selecionar'
+  if (status === 'concluida') {
+    return 'background: #006400; color: #fff; border-color: #006400; font-weight: 700; border-width: 2px;'
+  }
+  if (status === 'agendada') {
+    return 'background: #f5c518; color: #000; border-color: #f5c518; font-weight: 700; border-width: 2px;'
+  }
+  return ''
+}
+
 function isBlUrgent(row) {
   if (!row.prevista_date) return false
   const prevista = new Date(row.prevista_date)
@@ -546,9 +667,8 @@ async function loadData() {
     ElMessage.error('Erro ao carregar dados')
   } finally {
     loading.value = false
-    setTimeout(updateScrollbarWidth, 100)
-    setTimeout(updateScrollbarWidth, 500)
-    setTimeout(updateScrollbarWidth, 1000)
+    requestAnimationFrame(updateScrollbarWidth)
+    setTimeout(updateScrollbarWidth, 300)
   }
 }
 
@@ -557,6 +677,13 @@ async function loadEmpresas() {
     const res = await axios.get('/api/processes/empresas')
     empresas.value = res.data
   } catch (e) {}
+}
+
+function setCompanyTab(e) {
+  feedback()
+  filterEmpresa.value = e
+  page.value = 1
+  loadData()
 }
 
 function onCellDblClick(row, column) {
@@ -724,8 +851,13 @@ onMounted(() => {
   clockTimer = setInterval(updateClock, 1000)
   loadData()
   loadEmpresas()
-  socketStore.on('process:created', loadData)
-  socketStore.on('process:deleted', loadData)
+  let reloadTimer = null
+  const throttledReload = () => {
+    if (reloadTimer) return
+    reloadTimer = setTimeout(() => { reloadTimer = null; loadData() }, 500)
+  }
+  socketStore.on('process:created', throttledReload)
+  socketStore.on('process:deleted', throttledReload)
   window.addEventListener('beforeunload', flushSync)
   window.addEventListener('resize', updateScrollbarWidth)
   setTimeout(() => {

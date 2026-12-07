@@ -291,6 +291,9 @@ async function initDB() {
   if (!colNames.includes('navio')) {
     await driver.exec('ALTER TABLE processes ADD COLUMN navio TEXT DEFAULT \'\'');
   }
+  if (!colNames.includes('entregue_date')) {
+    await driver.exec('ALTER TABLE processes ADD COLUMN entregue_date TEXT DEFAULT \'\'');
+  }
 
   const exportCols = await driver.tableInfo('export_processes');
   const exportColNames = exportCols.map(c => c.name);

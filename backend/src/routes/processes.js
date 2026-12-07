@@ -43,9 +43,9 @@ router.get('/', auth, async (req, res) => {
       const s = `%${search}%`;
       params.push(s, s, s, s, s);
     }
-    if (empresa) { where += ' AND p.empresa = ?'; params.push(empresa); }
+    if (empresa) { where += ' AND (p.empresa = ? OR p.empresa LIKE ?)'; params.push(empresa, empresa + ' %'); }
     const countRow = await db.get(`SELECT COUNT(*) as c FROM processes p WHERE ${where}`, params);
-    let sql = `SELECT p.id, p.seq_no, p.empresa, p.bl_number, p.container_number, p.prevista_date, p.fee_status, p.fee_amount, p.du_number, p.fecho, p.navio, p.notes, p.created_at, p.updated_at FROM processes p WHERE ${where} ORDER BY p.seq_no ASC`;
+    let sql = `SELECT p.id, p.seq_no, p.empresa, p.bl_number, p.container_number, p.prevista_date, p.fee_status, p.fee_amount, p.du_number, p.fecho, p.navio, p.entregue_date, p.notes, p.created_at, p.updated_at FROM processes p WHERE ${where} ORDER BY p.seq_no ASC`;
     const offset = (parseInt(page) - 1) * parseInt(limit);
     sql += ` LIMIT ? OFFSET ?`;
     params.push(parseInt(limit), offset);
@@ -86,12 +86,12 @@ router.get('/:id', auth, async (req, res) => {
 
 router.post('/', auth, async (req, res) => {
   try {
-    const { empresa, bl_number, container_number, prevista_date, fee_status, fee_amount, du_number, fecho, notes, navio } = req.body;
+    const { empresa, bl_number, container_number, prevista_date, fee_status, fee_amount, du_number, fecho, notes, navio, entregue_date } = req.body;
     const maxSeq = await db.get('SELECT MAX(seq_no) as m FROM processes');
     const seqNo = (maxSeq.m || 0) + 1;
     const info = await db.run(
-      `INSERT INTO processes (seq_no, empresa, bl_number, container_number, prevista_date, fee_status, fee_amount, du_number, fecho, notes, navio, created_by, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [seqNo, empresa || '', bl_number || '', container_number || '', prevista_date || '', fee_status || '', fee_amount || '', du_number || '', fecho || '', notes || '', navio || '', req.user.id, req.user.id]
+      `INSERT INTO processes (seq_no, empresa, bl_number, container_number, prevista_date, fee_status, fee_amount, du_number, fecho, notes, navio, entregue_date, created_by, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [seqNo, empresa || '', bl_number || '', container_number || '', prevista_date || '', fee_status || '', fee_amount || '', du_number || '', fecho || '', notes || '', navio || '', entregue_date || '', req.user.id, req.user.id]
     );
     await ensureSteps(info.lastInsertRowid);
     await logOperation(req.user.id, 'create', 'process', info.lastInsertRowid, `Criou processo ${seqNo} - ${empresa || ''}`);
@@ -108,7 +108,7 @@ router.put('/:id', auth, async (req, res) => {
     const id = parseInt(req.params.id);
     const old = await db.get('SELECT * FROM processes WHERE id = ?', [id]);
     if (!old) return res.status(404).json({ error: 'Processo não encontrado' });
-    const { seq_no, empresa, bl_number, container_number, prevista_date, fee_status, fee_amount, du_number, fecho, notes, navio } = req.body;
+    const { seq_no, empresa, bl_number, container_number, prevista_date, fee_status, fee_amount, du_number, fecho, notes, navio, entregue_date } = req.body;
     const updates = {};
     if (seq_no !== undefined) updates.seq_no = seq_no;
     if (empresa !== undefined) updates.empresa = empresa;
@@ -121,6 +121,7 @@ router.put('/:id', auth, async (req, res) => {
     if (fecho !== undefined) updates.fecho = fecho;
     if (notes !== undefined) updates.notes = notes;
     if (navio !== undefined) updates.navio = navio;
+    if (entregue_date !== undefined) updates.entregue_date = entregue_date;
     const setClauses = Object.keys(updates).map(k => `${k} = ?`);
     const vals = Object.values(updates);
     if (setClauses.length > 0) {
@@ -164,24 +165,26 @@ router.put('/:id/steps/:stepName', auth, async (req, res) => {
     const procInfo = await db.get('SELECT bl_number, seq_no FROM processes WHERE id = ?', [id]);
     const bl = procInfo?.bl_number || '';
     if (old && old.operated_by && old.operated_by !== req.user.id && old.status !== 'selecionar') {
-      const users = await db.all('SELECT id FROM users WHERE is_active = 1');
+      const users = await db.all('SELECT id FROM users WHERE is_active = 1 AND id != ?', [req.user.id]);
       const title = `Alteração por outra pessoa (BL: ${bl})`;
       const content = `Processo #${procInfo?.seq_no || id} - BL: ${bl} - ${label} alterado de "${old.status}" para "${status}" por ${req.user.displayName}`;
-      for (const u of users) {
-        if (u.id !== req.user.id) {
-          await db.run(`INSERT INTO notifications (user_id, type, title, content, related_id) VALUES (?, 'override', ?, ?, ?)`, [u.id, title, content, id]);
-        }
+      if (users.length > 0) {
+        const placeholders = users.map(() => '(?, \'override\', ?, ?, ?)').join(',');
+        const flat = [];
+        for (const u of users) flat.push(u.id, title, content, id);
+        await db.run(`INSERT INTO notifications (user_id, type, title, content, related_id) VALUES ${placeholders}`, flat);
       }
       req.app.get('io')?.emit('notification:new', { title, content, relatedId: id, type: 'override' });
     }
     if (status === 'concluido') {
-      const users = await db.all('SELECT id FROM users WHERE is_active = 1');
+      const users = await db.all('SELECT id FROM users WHERE is_active = 1 AND id != ?', [req.user.id]);
       const title = `Etapa concluída: ${label} (BL: ${bl})`;
       const content = `Processo #${procInfo?.seq_no || id} - BL: ${bl} - ${label} marcado como concluído por ${req.user.displayName}`;
-      for (const u of users) {
-        if (u.id !== req.user.id) {
-          await db.run(`INSERT INTO notifications (user_id, type, title, content, related_id) VALUES (?, 'step', ?, ?, ?)`, [u.id, title, content, id]);
-        }
+      if (users.length > 0) {
+        const placeholders = users.map(() => '(?, \'step\', ?, ?, ?)').join(',');
+        const flat = [];
+        for (const u of users) flat.push(u.id, title, content, id);
+        await db.run(`INSERT INTO notifications (user_id, type, title, content, related_id) VALUES ${placeholders}`, flat);
       }
       req.app.get('io')?.emit('notification:new', { title, content, relatedId: id });
     }

@@ -26,7 +26,7 @@ function setupSocket(io) {
     });
     socket.join('global');
     socket.join(`user:${socket.user.id}`);
-    io.emit('users:online', Array.from(onlineUsers.values()));
+    socket.emit('users:online', Array.from(onlineUsers.values()));
     socket.broadcast.emit('user:joined', { id: socket.user.id, displayName: socket.user.displayName });
 
     socket.on('chat:typing', (data) => {
@@ -52,8 +52,7 @@ function setupSocket(io) {
 
     socket.on('disconnect', () => {
       onlineUsers.delete(socket.user.id);
-      io.emit('users:online', Array.from(onlineUsers.values()));
-      io.emit('user:left', { id: socket.user.id, displayName: socket.user.displayName });
+      socket.broadcast.emit('user:left', { id: socket.user.id, displayName: socket.user.displayName });
     });
   });
 }

@@ -117,7 +117,7 @@ onMounted(() => {
   socketStore.connect()
   loadNotifications()
   socketStore.on('notification:new', () => loadNotifications())
-  setInterval(loadNotifications, 30000)
+
 })
 
 onUnmounted(() => {

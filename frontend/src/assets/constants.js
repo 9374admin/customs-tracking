@@ -1,7 +1,7 @@
 export const STEP_NAMES = [
   'talex', 'transporte', 'licenca_aprovacao', 'cnca', 'legalizacao', 'delivery',
   'du', 'nota_cnca', 'recibo', 'inspecao', 'detencao',
-  'sobrestadia', 'porto', 'terminal', 'entregue'
+  'sobrestadia', 'porto', 'terminal'
 ]
 
 export const STEP_LABELS = {

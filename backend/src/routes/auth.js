@@ -40,12 +40,16 @@ router.post('/', auth, requireRole('admin'), async (req, res) => {
     const existing = await db.get('SELECT id FROM users WHERE username = ?', [username]);
     if (existing) return res.status(400).json({ error: 'Utilizador já existe' });
     const hash = bcrypt.hashSync(password, 10);
-    let finalCode = account_code || '';
-    if (!finalCode) {
-      finalCode = 'USR' + Date.now().toString().slice(-6);
-    } else {
+    let finalCode = (account_code || '').trim();
+    if (finalCode) {
       const codeExists = await db.get('SELECT id FROM users WHERE account_code = ?', [finalCode]);
       if (codeExists) return res.status(400).json({ error: 'Código de conta já existe' });
+    } else {
+      for (let attempt = 0; attempt < 10; attempt++) {
+        finalCode = 'USR' + Date.now().toString().slice(-8) + Math.floor(Math.random() * 90 + 10);
+        const codeExists = await db.get('SELECT id FROM users WHERE account_code = ?', [finalCode]);
+        if (!codeExists) break;
+      }
     }
     const info = await db.run(
       'INSERT INTO users (username, password_hash, display_name, role, account_code) VALUES (?,?,?,?,?)',

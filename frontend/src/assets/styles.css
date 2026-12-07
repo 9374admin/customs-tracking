@@ -42,6 +42,29 @@ body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f0f2f5; font-si
   background-color: #c8efd0 !important;
 }
 
+/* Terminal e Entregue - colunas agrupadas com borda destacada */
+.el-table .step-terminal-col {
+  border-left: 2px solid #006400 !important;
+  background-color: #f0f9eb !important;
+}
+.el-table .step-entregue-col {
+  border-right: 2px solid #006400 !important;
+  background-color: #f0f9eb !important;
+}
+.el-table .row-pago .step-terminal-col,
+.el-table .row-pago .step-entregue-col {
+  background-color: #c8efd0 !important;
+}
+/* destaque no cabeçalho das duas colunas */
+.el-table th.step-terminal-col {
+  border-left: 2px solid #006400 !important;
+  background-color: #e8f5e0 !important;
+}
+.el-table th.step-entregue-col {
+  border-right: 2px solid #006400 !important;
+  background-color: #e8f5e0 !important;
+}
+
 
 .el-tag--success {
   background-color: #c8efd0 !important;
