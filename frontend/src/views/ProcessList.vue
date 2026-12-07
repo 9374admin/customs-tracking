@@ -88,8 +88,8 @@
           <template #header>
             <div style="display: flex; flex-direction: column; align-items: center; line-height: 1.2;">
               <span>{{ STEP_LABELS[step] }}</span>
-              <span v-if="isTerminalEntregue(step)" style="font-size: 10px; color: #006400; cursor: pointer; margin-top: 2px; font-weight: 700; max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" @click="editTerminalEntregueOwner" :title="terminalEntregueOwner || 'Definir responsável'">
-                {{ terminalEntregueOwner || 'Definir resp.' }}
+              <span style="font-size: 10px; color: #006400; cursor: pointer; margin-top: 2px; font-weight: 700; max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" @click="editStepOwner(step)" :title="getStepOwner(step) || 'Definir responsável'">
+                {{ getStepOwner(step) || 'Definir resp.' }}
               </span>
             </div>
           </template>
@@ -137,6 +137,14 @@
           </template>
         </el-table-column>
         <el-table-column label="Data Entrega" width="110" align="center">
+          <template #header>
+            <div style="display: flex; flex-direction: column; align-items: center; line-height: 1.2;">
+              <span>Data Entrega</span>
+              <span style="font-size: 10px; color: #006400; cursor: pointer; margin-top: 2px; font-weight: 700; max-width: 100px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" @click="editStepOwner('entregue_date')" :title="getStepOwner('entregue_date') || 'Definir responsável'">
+                {{ getStepOwner('entregue_date') || 'Definir resp.' }}
+              </span>
+            </div>
+          </template>
           <template #default="{ row }">
             <div style="display: flex; flex-direction: column; align-items: center;">
               <el-date-picker v-model="row.entregue_date" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" size="small" style="width: 95px; font-size: 12px;" @change="saveEntregueDate(row)" v-if="auth.canEdit" />
@@ -148,6 +156,9 @@
           <template #header>
             <div style="display: flex; flex-direction: column; align-items: center; line-height: 1.2;">
               <span>Entregue</span>
+              <span style="font-size: 10px; color: #006400; cursor: pointer; margin-top: 2px; font-weight: 700; max-width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" @click="editStepOwner('entregue')" :title="getStepOwner('entregue') || 'Definir responsável'">
+                {{ getStepOwner('entregue') || 'Definir resp.' }}
+              </span>
             </div>
           </template>
           <template #default="{ row }">
@@ -382,7 +393,30 @@ function debouncedSearch() {
 const CUSTOM_STEPS = ['transporte', 'legalizacao', 'detencao', 'sobrestadia', 'porto', 'terminal']
 
 const TERMINAL_ENTREGUE_STEPS = ['terminal']
-const terminalEntregueOwner = ref(localStorage.getItem('terminal_entregue_owner') || '')
+
+const stepOwners = ref({})
+function loadStepOwners() {
+  const raw = localStorage.getItem('step_owners')
+  stepOwners.value = raw ? JSON.parse(raw) : {}
+}
+loadStepOwners()
+
+function getStepOwner(stepName) {
+  return stepOwners.value[stepName] || ''
+}
+
+async function editStepOwner(stepName) {
+  try {
+    const { value } = await ElMessageBox.prompt(
+      `Nome do responsável (${STEP_LABELS[stepName] || stepName}):`,
+      'Definir Responsável',
+      { inputValue: getStepOwner(stepName), confirmButtonText: 'Salvar', cancelButtonText: 'Cancelar' }
+    )
+    stepOwners.value[stepName] = (value || '').trim()
+    localStorage.setItem('step_owners', JSON.stringify(stepOwners.value))
+    feedback()
+  } catch {}
+}
 
 function isTerminalEntregue(stepName) {
   return TERMINAL_ENTREGUE_STEPS.includes(stepName)
@@ -392,19 +426,6 @@ function getStepColClass(stepName) {
   if (stepName === 'terminal') return 'step-terminal-col'
   if (stepName === 'entregue') return 'step-entregue-col'
   return ''
-}
-
-async function editTerminalEntregueOwner() {
-  try {
-    const { value } = await ElMessageBox.prompt(
-      'Nome do responsável (Terminal e Entregue):',
-      'Definir Responsável',
-      { inputValue: terminalEntregueOwner.value, confirmButtonText: 'Salvar', cancelButtonText: 'Cancelar' }
-    )
-    terminalEntregueOwner.value = (value || '').trim()
-    localStorage.setItem('terminal_entregue_owner', terminalEntregueOwner.value)
-    feedback()
-  } catch {}
 }
 
 function isCustomStep(stepName) {
