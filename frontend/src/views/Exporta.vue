@@ -40,6 +40,7 @@
       <el-table ref="mainTable" :data="data" stripe border v-loading="loading"
         max-height="calc(100vh - 260px)"
         :header-cell-class-name="headerCellClassName"
+        :row-class-name="rowClassName"
         @selection-change="onSelectionChange">
         <el-table-column type="selection" width="40" v-if="auth.isAdmin" />
         <el-table-column prop="seq_no" label="Nº" width="50" sortable align="center" v-if="!isHidden('seq_no')">
@@ -758,6 +759,10 @@ async function createProcess() {
 
 const selectedRows = ref([])
 function onSelectionChange(rows) { selectedRows.value = rows }
+function rowClassName({ row }) {
+  if (selectedRows.value.includes(row)) return 'row-selected-orange'
+  return ''
+}
 
 async function batchDelete() {
   if (selectedRows.value.length === 0) return

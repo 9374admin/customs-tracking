@@ -739,6 +739,7 @@ function isDetencaoActive(row) {
 }
 
 function rowClassName({ row }) {
+  if (selectedRows.value.includes(row)) return 'row-selected-orange'
   const fechoStep = row.steps?.find(s => s.step_name === 'fecho')
   if (fechoStep && fechoStep.status === 'concluido') return 'row-pago'
   return ''

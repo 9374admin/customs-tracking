@@ -174,3 +174,7 @@ body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f0f2f5; font-si
 .col-hide-btn:hover {
   opacity: 1 !important;
 }
+/* 勾选行橙色高亮 */
+.el-table .row-selected-orange td.el-table__cell {
+  background-color: #ff9800 !important;
+}
