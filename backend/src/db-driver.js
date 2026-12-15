@@ -60,7 +60,7 @@ if (DATABASE_URL) {
       let pgSql = convertSql(sql);
       const isInsert = pgSql.trim().toUpperCase().startsWith('INSERT');
       if (isInsert && !pgSql.toUpperCase().includes('RETURNING')) {
-        pgSql = pgSql + ' RETURNING id';
+        pgSql = pgSql + ' RETURNING *';
       }
       const r = await pool.query(pgSql, params);
       return { lastInsertRowid: r.rows[0]?.id ?? null, changes: r.rowCount };
