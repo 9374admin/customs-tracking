@@ -1,20 +1,15 @@
 <template>
   <div>
-    <div style="background: linear-gradient(135deg, #4a4a4a, #6b6b6b); padding: 16px 24px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0;">
-      <div style="display: flex; align-items: center; gap: 16px;">
-        <span style="font-size: 28px; font-weight: 900; color: #fff; letter-spacing: 3px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">OCULTOS</span>
-        <span style="font-size: 14px; color: #d0d0d0;">Processos Ocultados</span>
-      </div>
-      <div style="display: flex; gap: 8px;">
-        <button :style="type === 'importa' ? 'background: #006400; color: #fff; border: 1px solid #006400; font-weight: 700;' : 'background: #fff; color: #606266; border: 1px solid #dcdfe6;'" style="padding: 6px 16px; border-radius: 4px; cursor: pointer; font-size: 14px;" @click="switchType('importa')">Importa</button>
-        <button :style="type === 'exporta' ? 'background: #1a5276; color: #fff; border: 1px solid #1a5276; font-weight: 700;' : 'background: #fff; color: #606266; border: 1px solid #dcdfe6;'" style="padding: 6px 16px; border-radius: 4px; cursor: pointer; font-size: 14px;" @click="switchType('exporta')">Exporta</button>
-      </div>
-    </div>
-
-    <el-card style="border-radius: 0 0 8px 8px; margin-top: 0;">
+    <el-card style="border-radius: 8px;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <el-input v-model="search" placeholder="Buscar..." clearable style="width: 300px;" prefix-icon="Search" @input="debouncedSearch" />
-        <span style="font-size: 14px; color: #909399;">{{ total }} processo(s) oculto(s)</span>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <el-input v-model="search" placeholder="Buscar..." clearable style="width: 300px;" prefix-icon="Search" @input="debouncedSearch" />
+          <el-button-group>
+            <el-button :type="type === 'importa' ? 'success' : ''" size="small" @click="switchType('importa')">Importa</el-button>
+            <el-button :type="type === 'exporta' ? 'primary' : ''" size="small" @click="switchType('exporta')">Exporta</el-button>
+          </el-button-group>
+        </div>
+        <span style="font-size: 14px; color: #909399;">{{ total }} oculto(s)</span>
       </div>
 
       <el-table :data="data" stripe border v-loading="loading" max-height="calc(100vh - 260px)" empty-text="Nenhum processo oculto">
