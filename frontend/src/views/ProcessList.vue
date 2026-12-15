@@ -25,6 +25,20 @@
           <el-button @click="exportPDF" :loading="exporting"><el-icon><Download/></el-icon> PDF</el-button>
           <el-button type="primary" @click="showCreate = true" v-if="auth.canEdit"><el-icon><Plus/></el-icon> Novo Processo</el-button>
           <el-button type="danger" @click="batchDelete" v-if="auth.isAdmin" :disabled="selectedRows.length === 0"><el-icon><Delete/></el-icon> Eliminar ({{ selectedRows.length }})</el-button>
+          <el-popover trigger="click" width="220" placement="bottom-end">
+            <template #reference>
+              <el-button><el-icon><View/></el-icon> Colunas ({{ ALL_COL_KEYS.length - hiddenCols.length }}/{{ ALL_COL_KEYS.length }})</el-button>
+            </template>
+            <div style="max-height: 400px; overflow-y: auto;">
+              <div style="font-size: 12px; color: #909399; margin-bottom: 8px;">Clique para mostrar/ocultar:</div>
+              <div v-for="key in ALL_COL_KEYS" :key="key" style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #f0f0f0;">
+                <span style="font-size: 13px;">{{ getColLabel(key) }}</span>
+                <el-button size="small" :type="isHidden(key) ? 'info' : 'success'" text @click="isHidden(key) ? showCol(key) : hideCol(key)">
+                  {{ isHidden(key) ? 'Oculto' : 'Visível' }}
+                </el-button>
+              </div>
+            </div>
+          </el-popover>
         </div>
       </div>
 
@@ -40,23 +54,24 @@
       <el-table ref="mainTable" :data="data" stripe border v-loading="loading"
         max-height="calc(100vh - 220px)"
         :row-class-name="rowClassName"
+        :header-cell-class-name="headerCellClassName"
         @cell-dblclick="onCellDblClick"
         @selection-change="onSelectionChange">
         <el-table-column type="selection" width="40" v-if="auth.isAdmin" />
-        <el-table-column prop="seq_no" label="Nº" width="50" sortable align="center">
+        <el-table-column prop="seq_no" label="Nº" width="50" sortable align="center" v-if="!isHidden('seq_no')">
           <template #default="{ row }">
             <div @dblclick="goToDetail(row)" style="cursor: pointer; font-weight: 700; font-size: 14px;">
               {{ row.seq_no }}
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="empresa" label="Empresa" width="90" :filters="empresaFilters" :filter-method="filterEmpresaMethod" filter-placement="bottom">
+        <el-table-column prop="empresa" label="Empresa" width="90" :filters="empresaFilters" :filter-method="filterEmpresaMethod" filter-placement="bottom" v-if="!isHidden('empresa')">
           <template #default="{ row }">
             <el-input v-model="row.empresa" size="small" style="font-size: 13px;" @change="saveField(row, 'empresa')" v-if="auth.canEdit" />
             <span v-else>{{ row.empresa }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="bl_number" label="Nº BL" width="120" fixed="left">
+        <el-table-column prop="bl_number" label="Nº BL" width="120" fixed="left" v-if="!isHidden('bl_number')">
           <template #default="{ row }">
             <div :style="isBlDuplicate(row) ? 'background: #0d3b66; padding: 2px 4px; border-radius: 3px; width: 100%;' : ''">
               <el-input v-model="row.bl_number" size="small" :style="isBlDuplicate(row) ? 'font-size: 16px; color: #fff; font-weight: 700; width: 100%; --el-fill-color-blank: transparent;' : 'font-size: 16px; width: 100%;'" @change="saveField(row, 'bl_number')" v-if="auth.canEdit" />
@@ -64,13 +79,13 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="container_number" label="Nº Contentor" width="100">
+        <el-table-column prop="container_number" label="Nº Contentor" width="100" v-if="!isHidden('container_number')">
           <template #default="{ row }">
             <el-input v-model="row.container_number" size="small" style="font-size: 13px;" @change="saveField(row, 'container_number')" v-if="auth.canEdit" />
             <span v-else>{{ row.container_number }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="prevista_date" label="Prevista" width="100" sortable>
+        <el-table-column prop="prevista_date" label="Prevista" width="100" sortable v-if="!isHidden('prevista_date')">
           <template #default="{ row }">
             <div :style="isPrevistaUrgent(row) ? 'background: #cc0000; color: #fff; font-weight: 700; padding: 2px 4px; border-radius: 3px; text-align: center;' : 'text-align: center;'">
               <el-date-picker v-model="row.prevista_date" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" size="small" style="width: 90px; font-size: 12px;" @change="saveField(row, 'prevista_date')" v-if="auth.canEdit" />
@@ -78,13 +93,14 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="navio" label="NAVIO" width="90">
+        <el-table-column prop="navio" label="NAVIO" width="90" v-if="!isHidden('navio')">
           <template #default="{ row }">
             <el-input v-model="row.navio" size="small" style="font-size: 12px;" @change="saveField(row, 'navio')" v-if="auth.canEdit" />
             <span v-else style="font-size: 12px;">{{ row.navio }}</span>
           </template>
         </el-table-column>
-        <el-table-column v-for="step in STEP_NAMES" :key="step" :label="STEP_LABELS[step]" :width="step === 'du' ? 140 : 85" align="center" :class-name="getStepColClass(step)">
+        <template v-for="step in STEP_NAMES" :key="step">
+        <el-table-column :prop="step" :label="STEP_LABELS[step]" :width="step === 'du' ? 140 : 85" align="center" :class-name="getStepColClass(step)" v-if="!isHidden(step)">
           <template #header>
             <div style="display: flex; flex-direction: column; align-items: center; line-height: 1.2;">
               <span>{{ STEP_LABELS[step] }}</span>
@@ -136,7 +152,8 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Data Entrega" width="110" align="center">
+        </template>
+        <el-table-column prop="entregue_date" label="Data Entrega" width="110" align="center" v-if="!isHidden('entregue_date')">
           <template #header>
             <div style="display: flex; flex-direction: column; align-items: center; line-height: 1.2;">
               <span>Data Entrega</span>
@@ -152,7 +169,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Entregue" width="95" align="center" class-name="step-entregue-col">
+        <el-table-column prop="entregue" label="Entregue" width="95" align="center" class-name="step-entregue-col" v-if="!isHidden('entregue')">
           <template #header>
             <div style="display: flex; flex-direction: column; align-items: center; line-height: 1.2;">
               <span>Entregue</span>
@@ -189,7 +206,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Fecho" width="120" align="center">
+        <el-table-column prop="fecho" label="Fecho" width="120" align="center" v-if="!isHidden('fecho')">
           <template #default="{ row }">
             <div style="display: flex; flex-direction: column; gap: 2px; align-items: center;">
               <el-select v-model="row.fecho" size="small" style="width: 85px; font-size: 11px;" @change="saveField(row, 'fecho')" v-if="auth.canEdit">
@@ -206,7 +223,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Pagamento" width="120" align="center">
+        <el-table-column prop="pagamento" label="Pagamento" width="120" align="center" v-if="!isHidden('pagamento')">
           <template #default="{ row }">
             <div style="display: flex; flex-direction: column; gap: 2px; align-items: center;">
               <el-input v-model="row.fee_amount" size="small" placeholder="0.00" style="width: 80px; font-size: 11px;" @change="saveFeeAmount(row)" v-if="auth.canEdit" />
@@ -314,13 +331,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useSocketStore } from '../stores/socket'
 import axios from 'axios'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Upload, Download, Paperclip } from '@element-plus/icons-vue'
+import { Delete, Upload, Download, Paperclip, View } from '@element-plus/icons-vue'
 import { STEP_NAMES, STEP_LABELS, STATUS_LABELS, formatDateTime } from '../assets/constants'
 import { feedback, successFeedback } from '../utils/feedback'
 
@@ -405,6 +422,51 @@ const fileLoading = ref(false)
 const fileCounts = ref({})
 
 const createForm = ref({ empresa: '', bl_number: '', container_number: '', prevista_date: '', navio: '', fee_status: '', fee_amount: '', du_number: '', fecho: '', notes: '' })
+
+const HIDDEN_KEY = 'hiddenCols_importa'
+const ALL_COL_KEYS = ['seq_no', 'empresa', 'bl_number', 'container_number', 'prevista_date', 'navio', ...STEP_NAMES, 'entregue_date', 'entregue', 'fecho', 'pagamento']
+const COL_LABEL_MAP = {
+  seq_no: 'Nº', empresa: 'Empresa', bl_number: 'Nº BL', container_number: 'Nº Contentor',
+  prevista_date: 'Prevista', navio: 'NAVIO', entregue_date: 'Data Entrega', entregue: 'Entregue',
+  fecho: 'Fecho', pagamento: 'Pagamento',
+  ...Object.fromEntries(STEP_NAMES.map(s => [s, STEP_LABELS[s]]))
+}
+const hiddenCols = ref(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]'))
+function isHidden(key) { return hiddenCols.value.includes(key) }
+function hideCol(key) {
+  if (!hiddenCols.value.includes(key)) {
+    hiddenCols.value.push(key)
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(hiddenCols.value))
+  }
+  feedback()
+}
+function showCol(key) {
+  hiddenCols.value = hiddenCols.value.filter(k => k !== key)
+  localStorage.setItem(HIDDEN_KEY, JSON.stringify(hiddenCols.value))
+  feedback()
+}
+function getColLabel(key) { return COL_LABEL_MAP[key] || key }
+function headerCellClassName({ column }) {
+  return `col-hdr col-p-${column.property || 'none'}`
+}
+function injectHideButtons() {
+  const table = mainTable.value?.$el
+  if (!table) return
+  const headers = table.querySelectorAll('.el-table__header th.el-table__cell')
+  headers.forEach(th => {
+    if (th.querySelector('.col-hide-btn')) return
+    const m = th.className.match(/col-p-([\w-]+)/)
+    const prop = m ? m[1] : null
+    if (!prop || prop === 'none' || !ALL_COL_KEYS.includes(prop)) return
+    const btn = document.createElement('span')
+    btn.className = 'col-hide-btn'
+    btn.textContent = '×'
+    btn.onclick = (e) => { e.stopPropagation(); hideCol(prop) }
+    th.style.position = 'relative'
+    th.appendChild(btn)
+  })
+}
+watch(hiddenCols, () => { nextTick(injectHideButtons) }, { deep: true })
 
 let debounceTimer = null
 function debouncedSearch() {
@@ -926,6 +988,8 @@ onMounted(() => {
   loadData()
   loadEmpresas()
   loadStepOwner()
+  nextTick(injectHideButtons)
+  setTimeout(injectHideButtons, 500)
   let reloadTimer = null
   const throttledReload = () => {
     if (reloadTimer) return

@@ -16,6 +16,20 @@
         <div style="display: flex; gap: 12px; align-items: center;">
           <el-button type="primary" @click="showCreate = true" v-if="auth.canEdit"><el-icon><Plus/></el-icon> Novo Processo</el-button>
           <el-button type="danger" @click="batchDelete" v-if="auth.isAdmin" :disabled="selectedRows.length === 0"><el-icon><Delete/></el-icon> Eliminar ({{ selectedRows.length }})</el-button>
+          <el-popover trigger="click" width="220" placement="bottom-end">
+            <template #reference>
+              <el-button><el-icon><View/></el-icon> Colunas ({{ ALL_COL_KEYS.length - hiddenCols.length }}/{{ ALL_COL_KEYS.length }})</el-button>
+            </template>
+            <div style="max-height: 400px; overflow-y: auto;">
+              <div style="font-size: 12px; color: #909399; margin-bottom: 8px;">Clique para mostrar/ocultar:</div>
+              <div v-for="key in ALL_COL_KEYS" :key="key" style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #f0f0f0;">
+                <span style="font-size: 13px;">{{ getColLabel(key) }}</span>
+                <el-button size="small" :type="isHidden(key) ? 'info' : 'success'" text @click="isHidden(key) ? showCol(key) : hideCol(key)">
+                  {{ isHidden(key) ? 'Oculto' : 'Visível' }}
+                </el-button>
+              </div>
+            </div>
+          </el-popover>
         </div>
       </div>
 
@@ -25,15 +39,16 @@
 
       <el-table ref="mainTable" :data="data" stripe border v-loading="loading"
         max-height="calc(100vh - 260px)"
+        :header-cell-class-name="headerCellClassName"
         @selection-change="onSelectionChange">
         <el-table-column type="selection" width="40" v-if="auth.isAdmin" />
-        <el-table-column prop="seq_no" label="Nº" width="50" sortable align="center">
+        <el-table-column prop="seq_no" label="Nº" width="50" sortable align="center" v-if="!isHidden('seq_no')">
           <template #default="{ row }">
             <span style="font-weight: 700; font-size: 14px;">{{ row.seq_no }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="bl" label="BL" width="120" fixed="left">
+        <el-table-column prop="bl" label="BL" width="120" fixed="left" v-if="!isHidden('bl')">
           <template #default="{ row }">
             <div :style="isBlDuplicate(row) ? 'background: #0d3b66; padding: 2px 4px; border-radius: 3px; width: 100%;' : ''">
               <el-input v-model="row.bl" size="small" :style="isBlDuplicate(row) ? 'font-size: 14px; color: #fff; font-weight: 700; width: 100%; --el-fill-color-blank: transparent;' : 'font-size: 14px; width: 100%;'" @change="saveField(row, 'bl')" v-if="auth.canEdit" />
@@ -42,14 +57,15 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="booking_text" label="BOOKING" width="110">
+        <el-table-column prop="booking_text" label="BOOKING" width="110" v-if="!isHidden('booking_text')">
           <template #default="{ row }">
             <el-input v-model="row.booking_text" size="small" style="font-size: 12px;" @change="saveField(row, 'booking_text')" v-if="auth.canEdit" />
             <span v-else style="font-size: 12px;">{{ row.booking_text }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column v-for="col in STEP_COLS" :key="col.key" :label="col.label" :width="col.width || 90" align="center">
+        <template v-for="col in STEP_COLS" :key="col.key">
+        <el-table-column :prop="col.key" :label="col.label" :width="col.width || 90" align="center" v-if="!isHidden(col.key)">
           <template #default="{ row }">
             <div style="display: flex; flex-direction: column; align-items: center;">
               <el-dropdown trigger="click" @command="(cmd) => updateStep(row, col.key, cmd)" v-if="auth.canEdit">
@@ -78,22 +94,24 @@
             </div>
           </template>
         </el-table-column>
+        </template>
 
-        <el-table-column prop="cntr_number" label="Nº de Cntr" width="110">
+        <el-table-column prop="cntr_number" label="Nº de Cntr" width="110" v-if="!isHidden('cntr_number')">
           <template #default="{ row }">
             <el-input v-model="row.cntr_number" size="small" style="font-size: 12px;" @change="saveField(row, 'cntr_number')" v-if="auth.canEdit" />
             <span v-else style="font-size: 12px;">{{ row.cntr_number }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="data_vazio" label="Data Vazio" width="110">
+        <el-table-column prop="data_vazio" label="Data Vazio" width="110" v-if="!isHidden('data_vazio')">
           <template #default="{ row }">
             <el-date-picker v-model="row.data_vazio" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" size="small" style="width: 90px; font-size: 12px;" @change="saveField(row, 'data_vazio')" v-if="auth.canEdit" />
             <span v-else style="font-size: 12px;">{{ formatDate(row.data_vazio) }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column v-for="col in STEP_COLS2" :key="col.key" :label="col.label" :width="col.width || 90" align="center">
+        <template v-for="col in STEP_COLS2" :key="col.key">
+        <el-table-column :prop="col.key" :label="col.label" :width="col.width || 90" align="center" v-if="!isHidden(col.key)">
           <template #default="{ row }">
             <div style="display: flex; flex-direction: column; align-items: center;">
               <el-dropdown trigger="click" @command="(cmd) => updateStep(row, col.key, cmd)" v-if="auth.canEdit">
@@ -122,43 +140,45 @@
             </div>
           </template>
         </el-table-column>
+        </template>
 
-        <el-table-column prop="partida_date" label="Partida" width="110">
+        <el-table-column prop="partida_date" label="Partida" width="110" v-if="!isHidden('partida_date')">
           <template #default="{ row }">
             <el-date-picker v-model="row.partida_date" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" size="small" :style="isPartidaUrgent(row) ? 'width: 90px; font-size: 12px; --el-fill-color: #fee; border: 2px solid #cc0000;' : 'width: 90px; font-size: 12px;'" @change="saveField(row, 'partida_date')" v-if="auth.canEdit" />
             <span v-else :style="isPartidaUrgent(row) ? 'font-size: 12px; color: #cc0000; font-weight: 700;' : 'font-size: 12px;'">{{ formatDate(row.partida_date) }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="chegado_date" label="Chegado" width="110">
+        <el-table-column prop="chegado_date" label="Chegado" width="110" v-if="!isHidden('chegado_date')">
           <template #default="{ row }">
             <el-date-picker v-model="row.chegado_date" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" size="small" style="width: 90px; font-size: 12px;" @change="saveField(row, 'chegado_date')" v-if="auth.canEdit" />
             <span v-else style="font-size: 12px;">{{ formatDate(row.chegado_date) }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="destino" label="Destino" width="90">
+        <el-table-column prop="destino" label="Destino" width="90" v-if="!isHidden('destino')">
           <template #default="{ row }">
             <el-input v-model="row.destino" size="small" style="font-size: 12px;" @change="saveField(row, 'destino')" v-if="auth.canEdit" />
             <span v-else style="font-size: 12px;">{{ row.destino }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="navio" label="Navio" width="90">
+        <el-table-column prop="navio" label="Navio" width="90" v-if="!isHidden('navio')">
           <template #default="{ row }">
             <el-input v-model="row.navio" size="small" style="font-size: 12px;" @change="saveField(row, 'navio')" v-if="auth.canEdit" />
             <span v-else style="font-size: 12px;">{{ row.navio }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="navegador" label="Navegador" width="90">
+        <el-table-column prop="navegador" label="Navegador" width="90" v-if="!isHidden('navegador')">
           <template #default="{ row }">
             <el-input v-model="row.navegador" size="small" style="font-size: 12px;" @change="saveField(row, 'navegador')" v-if="auth.canEdit" />
             <span v-else style="font-size: 12px;">{{ row.navegador }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column v-for="col in STEP_COLS3" :key="col.key" :label="col.label" :width="col.width || 90" align="center">
+        <template v-for="col in STEP_COLS3" :key="col.key">
+        <el-table-column :prop="col.key" :label="col.label" :width="col.width || 90" align="center" v-if="!isHidden(col.key)">
           <template #default="{ row }">
             <div style="display: flex; flex-direction: column; align-items: center;">
               <el-dropdown trigger="click" @command="(cmd) => updateStep(row, col.key, cmd)" v-if="auth.canEdit">
@@ -187,29 +207,30 @@
             </div>
           </template>
         </el-table-column>
+        </template>
 
-        <el-table-column prop="cliente" label="Cliente" width="90">
+        <el-table-column prop="cliente" label="Cliente" width="90" v-if="!isHidden('cliente')">
           <template #default="{ row }">
             <el-input v-model="row.cliente" size="small" style="font-size: 12px;" @change="saveField(row, 'cliente')" v-if="auth.canEdit" />
             <span v-else style="font-size: 12px;">{{ row.cliente }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="booking_date" label="BOOKING DATE" width="120">
+        <el-table-column prop="booking_date" label="BOOKING DATE" width="120" v-if="!isHidden('booking_date')">
           <template #default="{ row }">
             <el-date-picker v-model="row.booking_date" type="date" value-format="YYYY-MM-DD" format="DD/MM/YYYY" size="small" style="width: 90px; font-size: 12px;" @change="saveField(row, 'booking_date')" v-if="auth.canEdit" />
             <span v-else style="font-size: 12px;">{{ formatDate(row.booking_date) }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="terminal" label="Terminal" width="90">
+        <el-table-column prop="terminal" label="Terminal" width="90" v-if="!isHidden('terminal')">
           <template #default="{ row }">
             <el-input v-model="row.terminal" size="small" style="font-size: 12px;" @change="saveField(row, 'terminal')" v-if="auth.canEdit" />
             <span v-else style="font-size: 12px;">{{ row.terminal }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="fatura" label="Fatura" width="100" align="center">
+        <el-table-column prop="fatura" label="Fatura" width="100" align="center" v-if="!isHidden('fatura')">
           <template #default="{ row }">
             <div style="display: flex; flex-direction: column; align-items: center;">
               <el-dropdown trigger="click" @command="(cmd) => updateFatura(row, cmd)" v-if="auth.canEdit">
@@ -231,7 +252,8 @@
           </template>
         </el-table-column>
 
-        <el-table-column v-for="col in STEP_COLS4" :key="col.key" :label="col.label" :width="col.width || 90" align="center">
+        <template v-for="col in STEP_COLS4" :key="col.key">
+        <el-table-column :prop="col.key" :label="col.label" :width="col.width || 90" align="center" v-if="!isHidden(col.key)">
           <template #default="{ row }">
             <div style="display: flex; flex-direction: column; align-items: center;">
               <el-dropdown trigger="click" @command="(cmd) => updateStep(row, col.key, cmd)" v-if="auth.canEdit">
@@ -260,8 +282,9 @@
             </div>
           </template>
         </el-table-column>
+        </template>
 
-        <el-table-column prop="obs" label="OBS" width="120" align="center">
+        <el-table-column prop="obs" label="OBS" width="120" align="center" v-if="!isHidden('obs')">
           <template #default="{ row }">
             <div style="display: flex; flex-direction: column; align-items: center;">
               <el-dropdown trigger="click" @command="(cmd) => updateObs(row, cmd)" v-if="auth.canEdit">
@@ -371,12 +394,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useSocketStore } from '../stores/socket'
 import axios from 'axios'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Upload, Download, Paperclip, Plus } from '@element-plus/icons-vue'
+import { Delete, Upload, Download, Paperclip, Plus, View } from '@element-plus/icons-vue'
 import { formatDateTime } from '../assets/constants'
 import { feedback, successFeedback } from '../utils/feedback'
 
@@ -466,6 +489,54 @@ const fileLoading = ref(false)
 const fileCounts = ref({})
 
 const createForm = ref({ bl: '', booking_text: '', cntr_number: '', data_vazio: '', destino: '', navio: '', navegador: '', cliente: '', booking_date: '', terminal: '', fatura: '', partida_date: '', chegado_date: '' })
+
+const HIDDEN_KEY = 'hiddenCols_exporta'
+const ALL_COL_KEYS = ['seq_no', 'bl', 'booking_text', 'ctt', 'draft', 'vgm', 'draft_final', 'cntr_number', 'data_vazio', 'estado_ctt', 'estado_selo', 'entrada_terminal', 'partida_date', 'chegado_date', 'destino', 'navio', 'navegador', 'cliente', 'booking_date', 'terminal', 'fatura', 'frete', 'fecho', 'obs']
+const COL_LABEL_MAP = {
+  seq_no: 'Nº', bl: 'BL', booking_text: 'BOOKING', cntr_number: 'Nº de Cntr',
+  data_vazio: 'Data Vazio', partida_date: 'Partida', chegado_date: 'Chegado',
+  destino: 'Destino', navio: 'Navio', navegador: 'Navegador', cliente: 'Cliente',
+  booking_date: 'BOOKING DATE', terminal: 'Terminal', fatura: 'Fatura', obs: 'OBS',
+  ctt: 'CTT', draft: 'Draft', vgm: 'VGM', draft_final: 'Draft Final',
+  estado_ctt: 'Estado CTT', estado_selo: 'Estado Selo', entrada_terminal: 'Entrada Terminal',
+  frete: 'FRETE', fecho: 'FECHO'
+}
+const hiddenCols = ref(JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]'))
+function isHidden(key) { return hiddenCols.value.includes(key) }
+function hideCol(key) {
+  if (!hiddenCols.value.includes(key)) {
+    hiddenCols.value.push(key)
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(hiddenCols.value))
+  }
+  feedback()
+}
+function showCol(key) {
+  hiddenCols.value = hiddenCols.value.filter(k => k !== key)
+  localStorage.setItem(HIDDEN_KEY, JSON.stringify(hiddenCols.value))
+  feedback()
+}
+function getColLabel(key) { return COL_LABEL_MAP[key] || key }
+function headerCellClassName({ column }) {
+  return `col-hdr col-p-${column.property || 'none'}`
+}
+function injectHideButtons() {
+  const table = mainTable.value?.$el
+  if (!table) return
+  const headers = table.querySelectorAll('.el-table__header th.el-table__cell')
+  headers.forEach(th => {
+    if (th.querySelector('.col-hide-btn')) return
+    const m = th.className.match(/col-p-([\w-]+)/)
+    const prop = m ? m[1] : null
+    if (!prop || prop === 'none' || !ALL_COL_KEYS.includes(prop)) return
+    const btn = document.createElement('span')
+    btn.className = 'col-hide-btn'
+    btn.textContent = '×'
+    btn.onclick = (e) => { e.stopPropagation(); hideCol(prop) }
+    th.style.position = 'relative'
+    th.appendChild(btn)
+  })
+}
+watch(hiddenCols, () => { nextTick(injectHideButtons) }, { deep: true })
 
 let debounceTimer = null
 function debouncedSearch() {
@@ -757,6 +828,8 @@ onMounted(() => {
   updateClock()
   clockTimer = setInterval(updateClock, 1000)
   loadData()
+  nextTick(injectHideButtons)
+  setTimeout(injectHideButtons, 500)
   window.addEventListener('beforeunload', flushSync)
   window.addEventListener('resize', updateScrollbarWidth)
   setTimeout(() => {
