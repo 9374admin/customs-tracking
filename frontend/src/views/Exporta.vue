@@ -33,6 +33,11 @@
         </div>
       </div>
 
+      <div style="display: flex; gap: 6px; overflow-x: auto; padding: 6px 2px; margin-bottom: 10px; white-space: nowrap; border-bottom: 1px solid #ebeef5;">
+        <button :style="filterEmpresa === '' ? 'background: #006400; color: #fff; border: 1px solid #006400; font-weight: 700;' : 'background: #fff; color: #606266; border: 1px solid #dcdfe6;'" style="padding: 5px 14px; border-radius: 4px; cursor: pointer; font-size: 13px; flex-shrink: 0;" @click="setCompanyTab('')">Todos</button>
+        <button v-for="e in empresaGroups" :key="e" :style="filterEmpresa === e ? 'background: #006400; color: #fff; border: 1px solid #006400; font-weight: 700;' : 'background: #fff; color: #606266; border: 1px solid #dcdfe6;'" style="padding: 5px 14px; border-radius: 4px; cursor: pointer; font-size: 13px; flex-shrink: 0;" @click="setCompanyTab(e)">{{ e }}</button>
+      </div>
+
       <div ref="topScrollbar" class="top-scrollbar" @scroll="onTopScroll">
         <div :style="{ width: tableContentWidth + 'px', height: '1px' }"></div>
       </div>
@@ -418,6 +423,28 @@ const total = ref(0)
 const page = ref(1)
 const limit = ref(50)
 const search = ref('')
+const filterEmpresa = ref('')
+const empresas = ref([])
+const empresaGroups = computed(() => {
+  const groups = new Set()
+  for (const e of empresas.value) {
+    const key = (e || '').trim().split(/\s+/)[0]
+    if (key) groups.add(key)
+  }
+  return [...groups].sort()
+})
+async function loadEmpresas() {
+  try {
+    const res = await axios.get('/api/exporta/empresas')
+    empresas.value = res.data
+  } catch (e) {}
+}
+function setCompanyTab(e) {
+  feedback()
+  filterEmpresa.value = e
+  page.value = 1
+  loadData()
+}
 const loading = ref(false)
 const showCreate = ref(false)
 const creating = ref(false)
@@ -726,7 +753,7 @@ function getObsStyle(val) {
 async function loadData() {
   loading.value = true
   try {
-    const res = await axios.get('/api/exporta', { params: { search: search.value, page: page.value, limit: limit.value } })
+    const res = await axios.get('/api/exporta', { params: { search: search.value, empresa: filterEmpresa.value, page: page.value, limit: limit.value } })
     data.value = res.data.data
     total.value = res.data.total
   } catch (e) {
@@ -840,6 +867,7 @@ onMounted(() => {
   updateClock()
   clockTimer = setInterval(updateClock, 1000)
   loadData()
+  loadEmpresas()
   nextTick(injectHideButtons)
   setTimeout(injectHideButtons, 500)
   window.addEventListener('beforeunload', flushSync)

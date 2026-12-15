@@ -84,7 +84,7 @@ router.get('/', auth, async (req, res) => {
 });
 
 router.get('/empresas', auth, async (req, res) => {
-  const rows = await db.all(`SELECT DISTINCT empresa FROM processes WHERE empresa IS NOT NULL AND empresa != '' ORDER BY empresa`);
+  const rows = await db.all(`SELECT DISTINCT empresa FROM processes WHERE empresa IS NOT NULL AND empresa != '' AND (category IS NULL OR category != 'oculto') ORDER BY empresa`);
   res.json(rows.map(r => r.empresa));
 });
 

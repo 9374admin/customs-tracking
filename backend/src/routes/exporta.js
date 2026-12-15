@@ -76,6 +76,11 @@ router.get('/', auth, async (req, res) => {
   }
 });
 
+router.get('/empresas', auth, async (req, res) => {
+  const rows = await db.all(`SELECT DISTINCT empresa FROM export_processes WHERE empresa IS NOT NULL AND empresa != '' AND (category IS NULL OR category != 'oculto') ORDER BY empresa`);
+  res.json(rows.map(r => r.empresa));
+});
+
 router.get('/:id', auth, async (req, res) => {
   const proc = await getExportWithSteps(parseInt(req.params.id));
   if (!proc) return res.status(404).json({ error: 'Processo não encontrado' });
