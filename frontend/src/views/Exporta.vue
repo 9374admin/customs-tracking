@@ -1,9 +1,9 @@
 <template>
   <div>
-    <div style="background: linear-gradient(135deg, #1a5276, #2874a6); padding: 16px 24px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0;">
+    <div style="background: linear-gradient(135deg, #006400, #228b22); padding: 16px 24px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0;">
       <div style="display: flex; align-items: center; gap: 16px;">
         <span style="font-size: 28px; font-weight: 900; color: #fff; letter-spacing: 3px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">EXPORTA</span>
-        <span style="font-size: 14px; color: #aed6f1;">Processo de Exportação</span>
+        <span style="font-size: 14px; color: #90ee90;">Processo de Exportação</span>
       </div>
       <span style="font-size: 18px; color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; padding: 6px 16px; background: rgba(255,255,255,0.15); border-radius: 8px; backdrop-filter: blur(4px);">
         {{ currentTime }}
@@ -54,6 +54,13 @@
               <el-input v-model="row.bl" size="small" :style="isBlDuplicate(row) ? 'font-size: 14px; color: #fff; font-weight: 700; width: 100%; --el-fill-color-blank: transparent;' : 'font-size: 14px; width: 100%;'" @change="saveField(row, 'bl')" v-if="auth.canEdit" />
               <span v-else :style="isBlDuplicate(row) ? 'font-size: 14px; color: #fff; font-weight: 700;' : 'font-size: 14px;'">{{ row.bl }}</span>
             </div>
+          </template>
+        </el-table-column>
+
+        <el-table-column prop="empresa" label="Empresa" width="100" v-if="!isHidden('empresa')">
+          <template #default="{ row }">
+            <el-input v-model="row.empresa" size="small" style="font-size: 12px;" @change="saveField(row, 'empresa')" v-if="auth.canEdit" />
+            <span v-else style="font-size: 12px;">{{ row.empresa }}</span>
           </template>
         </el-table-column>
 
@@ -491,9 +498,9 @@ const fileCounts = ref({})
 const createForm = ref({ bl: '', booking_text: '', cntr_number: '', data_vazio: '', destino: '', navio: '', navegador: '', cliente: '', booking_date: '', terminal: '', fatura: '', partida_date: '', chegado_date: '' })
 
 const HIDDEN_KEY = 'hiddenCols_exporta'
-const ALL_COL_KEYS = ['seq_no', 'bl', 'booking_text', 'ctt', 'draft', 'vgm', 'draft_final', 'cntr_number', 'data_vazio', 'estado_ctt', 'estado_selo', 'entrada_terminal', 'partida_date', 'chegado_date', 'destino', 'navio', 'navegador', 'cliente', 'booking_date', 'terminal', 'fatura', 'frete', 'fecho', 'obs']
+const ALL_COL_KEYS = ['seq_no', 'bl', 'empresa', 'booking_text', 'ctt', 'draft', 'vgm', 'draft_final', 'cntr_number', 'data_vazio', 'estado_ctt', 'estado_selo', 'entrada_terminal', 'partida_date', 'chegado_date', 'destino', 'navio', 'navegador', 'cliente', 'booking_date', 'terminal', 'fatura', 'frete', 'fecho', 'obs']
 const COL_LABEL_MAP = {
-  seq_no: 'Nº', bl: 'BL', booking_text: 'BOOKING', cntr_number: 'Nº de Cntr',
+  seq_no: 'Nº', bl: 'BL', empresa: 'Empresa', booking_text: 'BOOKING', cntr_number: 'Nº de Cntr',
   data_vazio: 'Data Vazio', partida_date: 'Partida', chegado_date: 'Chegado',
   destino: 'Destino', navio: 'Navio', navegador: 'Navegador', cliente: 'Cliente',
   booking_date: 'BOOKING DATE', terminal: 'Terminal', fatura: 'Fatura', obs: 'OBS',

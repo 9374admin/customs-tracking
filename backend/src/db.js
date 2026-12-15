@@ -325,6 +325,9 @@ async function initDB() {
   if (!exportColNames.includes('category')) {
     await driver.exec('ALTER TABLE export_processes ADD COLUMN category TEXT DEFAULT \'\'');
   }
+  if (!exportColNames.includes('empresa')) {
+    await driver.exec('ALTER TABLE export_processes ADD COLUMN empresa TEXT DEFAULT \'\'');
+  }
 
   const stepOwnerExists = await driver.get('SELECT key FROM app_settings WHERE key = ?', ['step_owners']);
   if (!stepOwnerExists) {
