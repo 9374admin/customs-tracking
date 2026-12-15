@@ -270,29 +270,11 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="showCreate" title="Novo Processo" width="500px">
-      <el-form label-width="140px">
-        <el-form-item label="Empresa"><el-input v-model="createForm.empresa" /></el-form-item>
-        <el-form-item label="Nº BL"><el-input v-model="createForm.bl_number" /></el-form-item>
-        <el-form-item label="Nº Contentor"><el-input v-model="createForm.container_number" /></el-form-item>
-        <el-form-item label="Data Prevista"><el-date-picker v-model="createForm.prevista_date" type="date" value-format="YYYY-MM-DD" style="width: 100%;" /></el-form-item>
-        <el-form-item label="Navio"><el-input v-model="createForm.navio" /></el-form-item>
-        <el-form-item label="Nº DU (R...)"><el-input v-model="createForm.du_number" placeholder="R20260012345" /></el-form-item>
-        <el-form-item label="Valor Pagamento"><el-input v-model="createForm.fee_amount" placeholder="0.00" /></el-form-item>
-        <el-form-item label="Estado Pagamento">
-          <el-select v-model="createForm.fee_status" style="width: 100%;">
-            <el-option label="Por escolher" value="" />
-            <el-option label="Em cobrança" value="em_cobranca" />
-            <el-option label="Pago" value="pago" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="Fecho">
-          <el-select v-model="createForm.fecho" style="width: 100%;">
-            <el-option label="Aberto" value="" />
-            <el-option label="Fechado" value="fechado" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="Observações"><el-input v-model="createForm.notes" type="textarea" /></el-form-item>
+    <el-dialog v-model="showCreate" title="Novo Processo" width="420px">
+      <el-form label-width="120px">
+        <el-form-item label="Empresa"><el-input v-model="createForm.empresa" @keyup.enter="createProcess" /></el-form-item>
+        <el-form-item label="Nº BL"><el-input v-model="createForm.bl_number" @keyup.enter="createProcess" /></el-form-item>
+        <el-form-item label="Nº DU (R...)"><el-input v-model="createForm.du_number" placeholder="R20260012345" @keyup.enter="createProcess" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="showCreate = false">Cancelar</el-button>
@@ -421,7 +403,7 @@ const fileList = ref([])
 const fileLoading = ref(false)
 const fileCounts = ref({})
 
-const createForm = ref({ empresa: '', bl_number: '', container_number: '', prevista_date: '', navio: '', fee_status: '', fee_amount: '', du_number: '', fecho: '', notes: '' })
+const createForm = ref({ empresa: '', bl_number: '', du_number: '' })
 
 const HIDDEN_KEY = 'hiddenCols_importa'
 const ALL_COL_KEYS = ['seq_no', 'empresa', 'bl_number', 'container_number', 'prevista_date', 'navio', ...STEP_NAMES, 'entregue_date', 'entregue', 'fecho', 'pagamento']
@@ -835,7 +817,7 @@ async function createProcess() {
     ElMessage.success('Processo criado')
     successFeedback()
     showCreate.value = false
-    createForm.value = { empresa: '', bl_number: '', container_number: '', prevista_date: '', navio: '', fee_status: '', fee_amount: '', du_number: '', fecho: '', notes: '' }
+    createForm.value = { empresa: '', bl_number: '', du_number: '' }
     router.push(`/processes/${res.data.id}`)
   } catch (e) {
     ElMessage.error('Erro ao criar processo')
