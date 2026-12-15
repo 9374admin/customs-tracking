@@ -306,7 +306,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Categoria" width="110" align="center" fixed="right">
+        <el-table-column label="Categoria" width="110" align="center">
           <template #default="{ row }">
             <div style="display: flex; flex-direction: column; align-items: center;">
               <el-dropdown trigger="click" @command="(cmd) => updateCategory(row, cmd)" v-if="auth.canEdit">
