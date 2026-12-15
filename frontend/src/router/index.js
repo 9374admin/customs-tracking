@@ -12,6 +12,7 @@ const routes = [
       { path: 'processes', name: 'ProcessList', component: () => import('../views/ProcessList.vue'), meta: { title: 'Importa' } },
       { path: 'processes/:id', name: 'ProcessDetail', component: () => import('../views/ProcessDetail.vue'), meta: { title: 'Detalhe do Processo' } },
       { path: 'exporta', name: 'Exporta', component: () => import('../views/Exporta.vue'), meta: { title: 'Exporta' } },
+      { path: 'ocultos', name: 'HiddenList', component: () => import('../views/HiddenList.vue'), meta: { title: 'Ocultos' } },
       { path: 'chat', name: 'Chat', component: () => import('../views/Chat.vue'), meta: { title: 'Chat' } },
       { path: 'logs', name: 'Logs', component: () => import('../views/Logs.vue'), meta: { title: 'Registos de Operações' } },
       { path: 'users', name: 'Users', component: () => import('../views/Users.vue'), meta: { title: 'Utilizadores' } },

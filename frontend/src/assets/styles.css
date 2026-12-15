@@ -134,3 +134,23 @@ body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f0f2f5; font-si
 .el-dialog__body {
   font-size: 15px;
 }
+/* 有形网格 - 进口/出口表格明显边框 */
+.el-table--border th.el-table__cell,
+.el-table--border td.el-table__cell {
+  border-right: 1px solid #b0b0b0 !important;
+}
+.el-table--border th.el-table__cell {
+  border-bottom: 2px solid #808080 !important;
+  background: #f5f7fa !important;
+}
+.el-table--border td.el-table__cell {
+  border-bottom: 1px solid #d0d0d0 !important;
+}
+.el-table--border .el-table__inner-wrapper::before,
+.el-table--border .el-table__inner-wrapper::after {
+  background-color: #808080 !important;
+}
+.el-table--border .el-table__fixed::before,
+.el-table--border .el-table__fixed-right::before {
+  background-color: #808080 !important;
+}

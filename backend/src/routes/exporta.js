@@ -28,16 +28,27 @@ async function getExportWithSteps(id) {
 
 router.get('/', auth, async (req, res) => {
   try {
-    const { search, page = 1, limit = 50 } = req.query;
+    const { search, page = 1, limit = 50, includeHidden, empresa } = req.query;
     let where = '1=1';
     const params = [];
+    const onlyHidden = includeHidden === 'only';
+    if (onlyHidden) {
+      where += " AND e.category = 'oculto'";
+    } else if (includeHidden !== 'true') {
+      where += " AND (e.category IS NULL OR e.category != 'oculto')";
+    }
     if (search) {
       where += ' AND (e.bl LIKE ? OR e.cntr_number LIKE ? OR e.destino LIKE ? OR e.navio LIKE ? OR e.cliente LIKE ? OR CAST(e.seq_no AS TEXT) LIKE ?)';
       const s = `%${search}%`;
       params.push(s, s, s, s, s, s);
     }
+    if (empresa) { where += ' AND (e.cliente = ? OR e.cliente LIKE ?)'; params.push(empresa, empresa + ' %'); }
     const countRow = await db.get(`SELECT COUNT(*) as c FROM export_processes e WHERE ${where}`, params);
-    let sql = `SELECT e.id, e.seq_no, e.bl, e.booking_text, e.cntr_number, e.data_vazio, e.destino, e.navio, e.navegador, e.cliente, e.booking_date, e.terminal, e.fatura, e.partida_date, e.chegado_date, e.obs, e.notes, e.created_at, e.updated_at FROM export_processes e WHERE ${where} ORDER BY e.seq_no ASC`;
+    let orderBy = 'e.seq_no ASC';
+    if (empresa && !onlyHidden) {
+      orderBy = "CASE WHEN e.category = 'oculto' THEN 0 ELSE 1 END, e.seq_no ASC";
+    }
+    let sql = `SELECT e.id, e.seq_no, e.bl, e.booking_text, e.cntr_number, e.data_vazio, e.destino, e.navio, e.navegador, e.cliente, e.booking_date, e.terminal, e.fatura, e.partida_date, e.chegado_date, e.obs, e.notes, e.category, e.created_at, e.updated_at FROM export_processes e WHERE ${where} ORDER BY ${orderBy}`;
     const offset = (parseInt(page) - 1) * parseInt(limit);
     sql += ` LIMIT ? OFFSET ?`;
     params.push(parseInt(limit), offset);
@@ -95,7 +106,7 @@ router.post('/', auth, async (req, res) => {
 router.put('/:id', auth, async (req, res) => {
   try {
     const id = parseInt(req.params.id);
-    const fields = ['bl', 'booking_text', 'cntr_number', 'data_vazio', 'destino', 'navio', 'navegador', 'cliente', 'booking_date', 'terminal', 'fatura', 'partida_date', 'chegado_date', 'obs', 'notes'];
+    const fields = ['bl', 'booking_text', 'cntr_number', 'data_vazio', 'destino', 'navio', 'navegador', 'cliente', 'booking_date', 'terminal', 'fatura', 'partida_date', 'chegado_date', 'obs', 'notes', 'category'];
     const updates = {};
     for (const f of fields) {
       if (req.body.hasOwnProperty(f)) updates[f] = req.body[f];

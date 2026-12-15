@@ -35,9 +35,15 @@ async function getProcessWithSteps(id) {
 
 router.get('/', auth, async (req, res) => {
   try {
-    const { search, status, empresa, page = 1, limit = 50 } = req.query;
+    const { search, status, empresa, page = 1, limit = 50, includeHidden } = req.query;
     let where = '1=1';
     const params = [];
+    const onlyHidden = includeHidden === 'only';
+    if (onlyHidden) {
+      where += " AND p.category = 'oculto'";
+    } else if (includeHidden !== 'true') {
+      where += " AND (p.category IS NULL OR p.category != 'oculto')";
+    }
     if (search) {
       where += ' AND (p.empresa LIKE ? OR p.bl_number LIKE ? OR p.container_number LIKE ? OR CAST(p.seq_no AS TEXT) LIKE ? OR p.du_number LIKE ?)';
       const s = `%${search}%`;
@@ -45,7 +51,11 @@ router.get('/', auth, async (req, res) => {
     }
     if (empresa) { where += ' AND (p.empresa = ? OR p.empresa LIKE ?)'; params.push(empresa, empresa + ' %'); }
     const countRow = await db.get(`SELECT COUNT(*) as c FROM processes p WHERE ${where}`, params);
-    let sql = `SELECT p.id, p.seq_no, p.empresa, p.bl_number, p.container_number, p.prevista_date, p.fee_status, p.fee_amount, p.du_number, p.fecho, p.navio, p.entregue_date, p.notes, p.created_at, p.updated_at FROM processes p WHERE ${where} ORDER BY p.seq_no ASC`;
+    let orderBy = 'p.seq_no ASC';
+    if (empresa && !onlyHidden) {
+      orderBy = "CASE WHEN p.category = 'oculto' THEN 0 ELSE 1 END, p.seq_no ASC";
+    }
+    let sql = `SELECT p.id, p.seq_no, p.empresa, p.bl_number, p.container_number, p.prevista_date, p.fee_status, p.fee_amount, p.du_number, p.fecho, p.navio, p.entregue_date, p.notes, p.category, p.created_at, p.updated_at FROM processes p WHERE ${where} ORDER BY ${orderBy}`;
     const offset = (parseInt(page) - 1) * parseInt(limit);
     sql += ` LIMIT ? OFFSET ?`;
     params.push(parseInt(limit), offset);
@@ -108,7 +118,7 @@ router.put('/:id', auth, async (req, res) => {
     const id = parseInt(req.params.id);
     const old = await db.get('SELECT * FROM processes WHERE id = ?', [id]);
     if (!old) return res.status(404).json({ error: 'Processo não encontrado' });
-    const { seq_no, empresa, bl_number, container_number, prevista_date, fee_status, fee_amount, du_number, fecho, notes, navio, entregue_date } = req.body;
+    const { seq_no, empresa, bl_number, container_number, prevista_date, fee_status, fee_amount, du_number, fecho, notes, navio, entregue_date, category } = req.body;
     const updates = {};
     if (seq_no !== undefined) updates.seq_no = seq_no;
     if (empresa !== undefined) updates.empresa = empresa;
@@ -122,6 +132,7 @@ router.put('/:id', auth, async (req, res) => {
     if (notes !== undefined) updates.notes = notes;
     if (navio !== undefined) updates.navio = navio;
     if (entregue_date !== undefined) updates.entregue_date = entregue_date;
+    if (category !== undefined) updates.category = category;
     const setClauses = Object.keys(updates).map(k => `${k} = ?`);
     const vals = Object.values(updates);
     if (setClauses.length > 0) {

@@ -33,6 +33,7 @@ app.use('/api/stats', require('./routes/stats'));
 app.use('/api/export', require('./routes/export'));
 app.use('/api/logs', require('./routes/logs'));
 app.use('/api/chat', require('./routes/chat'));
+app.use('/api/settings', require('./routes/settings'));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok', time: new Date().toISOString() }));
 

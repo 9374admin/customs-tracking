@@ -283,6 +283,28 @@
             </div>
           </template>
         </el-table-column>
+        <el-table-column label="Categoria" width="110" align="center" fixed="right">
+          <template #default="{ row }">
+            <div style="display: flex; flex-direction: column; align-items: center;">
+              <el-dropdown trigger="click" @command="(cmd) => updateCategory(row, cmd)" v-if="auth.canEdit">
+                <el-tag :style="getCategoryStyle(row.category)" style="cursor: pointer; min-width: 80px; text-align: center; display: inline-block; font-size: 12px; padding: 3px 6px; font-weight: 700;">
+                  {{ getCategoryLabel(row.category) }}
+                </el-tag>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="">Por escolher</el-dropdown-item>
+                    <el-dropdown-item command="favorito">Favorito</el-dropdown-item>
+                    <el-dropdown-item command="concluido">Concluído</el-dropdown-item>
+                    <el-dropdown-item command="oculto">Oculto</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+              <el-tag v-else :style="getCategoryStyle(row.category)" style="min-width: 80px; text-align: center; display: inline-block; font-size: 12px; padding: 3px 6px; font-weight: 700;">
+                {{ getCategoryLabel(row.category) }}
+              </el-tag>
+            </div>
+          </template>
+        </el-table-column>
       </el-table>
 
       <div style="display: flex; justify-content: center; margin-top: 16px;">
@@ -588,6 +610,27 @@ function updateObs(row, val) {
   row.obs = val
   successFeedback()
   queueSync('field', { processId: row.id, field: 'obs', value: val || '' })
+}
+
+function getCategoryLabel(val) {
+  return { '': 'Por escolher', favorito: 'Favorito', concluido: 'Concluído', oculto: 'Oculto' }[val] || 'Por escolher'
+}
+
+function getCategoryStyle(val) {
+  if (val === 'concluido') return 'background: #006400; color: #fff; border-color: #006400; font-weight: 700; border-width: 2px;'
+  if (val === 'favorito') return 'background: #fff8cc; color: #e6a200; border-color: #ffcc00; font-weight: 700;'
+  if (val === 'oculto') return 'background: #909399; color: #fff; border-color: #909399; font-weight: 700;'
+  return 'background: #f4f4f5; color: #909399; border-color: #dcdfe6;'
+}
+
+async function updateCategory(row, val) {
+  if (row.category === val) return
+  row.category = val
+  feedback()
+  queueSync('field', { processId: row.id, field: 'category', value: val || '' })
+  if (val === 'oculto') {
+    setTimeout(() => { loadData() }, 200)
+  }
 }
 
 function getObsLabel(val) {

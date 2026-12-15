@@ -222,6 +222,28 @@
             </div>
           </template>
         </el-table-column>
+        <el-table-column label="Categoria" width="110" align="center" fixed="right">
+          <template #default="{ row }">
+            <div style="display: flex; flex-direction: column; align-items: center;">
+              <el-dropdown trigger="click" @command="(cmd) => updateCategory(row, cmd)" v-if="auth.canEdit">
+                <el-tag :style="getCategoryStyle(row.category)" style="cursor: pointer; min-width: 80px; text-align: center; display: inline-block; font-size: 12px; padding: 3px 6px; font-weight: 700;">
+                  {{ getCategoryLabel(row.category) }}
+                </el-tag>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="">Por escolher</el-dropdown-item>
+                    <el-dropdown-item command="favorito">Favorito</el-dropdown-item>
+                    <el-dropdown-item command="concluido">Concluído</el-dropdown-item>
+                    <el-dropdown-item command="oculto">Oculto</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+              <el-tag v-else :style="getCategoryStyle(row.category)" style="min-width: 80px; text-align: center; display: inline-block; font-size: 12px; padding: 3px 6px; font-weight: 700;">
+                {{ getCategoryLabel(row.category) }}
+              </el-tag>
+            </div>
+          </template>
+        </el-table-column>
 
 
       </el-table>
@@ -394,21 +416,36 @@ const CUSTOM_STEPS = ['transporte', 'legalizacao', 'detencao', 'sobrestadia', 'p
 
 const TERMINAL_ENTREGUE_STEPS = ['terminal']
 
-const stepOwner = ref(localStorage.getItem('step_owner') || '')
+const stepOwners = ref({})
 
-function getStepOwner() {
-  return stepOwner.value
+function getStepOwner(stepName) {
+  return stepOwners.value[stepName] || ''
 }
 
-async function editStepOwner() {
+async function loadStepOwner() {
+  try {
+    const { data } = await axios.get('/api/settings/step-owners')
+    stepOwners.value = data.value || {}
+  } catch {}
+}
+
+function onStepOwnerUpdated(data) {
+  if (data && data.stepName) {
+    stepOwners.value = { ...stepOwners.value, [data.stepName]: data.value || '' }
+  }
+}
+
+async function editStepOwner(stepName) {
+  if (!stepName) return
   try {
     const { value } = await ElMessageBox.prompt(
-      'Nome do responsável (todas as colunas):',
+      'Nome do responsável desta coluna:',
       'Definir Responsável',
-      { inputValue: stepOwner.value, confirmButtonText: 'Salvar', cancelButtonText: 'Cancelar' }
+      { inputValue: stepOwners.value[stepName] || '', confirmButtonText: 'Salvar', cancelButtonText: 'Cancelar' }
     )
-    stepOwner.value = (value || '').trim()
-    localStorage.setItem('step_owner', stepOwner.value)
+    const newVal = (value || '').trim()
+    stepOwners.value = { ...stepOwners.value, [stepName]: newVal }
+    await axios.put('/api/settings/step-owners', { stepName, value: newVal })
     feedback()
   } catch {}
 }
@@ -673,6 +710,27 @@ function saveFeeStatus(row) {
   queueSync('field', { processId: row.id, field: 'fee_status', value: row.fee_status || '' })
 }
 
+function getCategoryLabel(val) {
+  return { '': 'Por escolher', favorito: 'Favorito', concluido: 'Concluído', oculto: 'Oculto' }[val] || 'Por escolher'
+}
+
+function getCategoryStyle(val) {
+  if (val === 'concluido') return 'background: #006400; color: #fff; border-color: #006400; font-weight: 700; border-width: 2px;'
+  if (val === 'favorito') return 'background: #fff8cc; color: #e6a200; border-color: #ffcc00; font-weight: 700;'
+  if (val === 'oculto') return 'background: #909399; color: #fff; border-color: #909399; font-weight: 700;'
+  return 'background: #f4f4f5; color: #909399; border-color: #dcdfe6;'
+}
+
+async function updateCategory(row, val) {
+  if (row.category === val) return
+  row.category = val
+  feedback()
+  queueSync('field', { processId: row.id, field: 'category', value: val || '' })
+  if (val === 'oculto') {
+    setTimeout(() => { loadData() }, 200)
+  }
+}
+
 async function loadData() {
   loading.value = true
   try {
@@ -867,6 +925,7 @@ onMounted(() => {
   clockTimer = setInterval(updateClock, 1000)
   loadData()
   loadEmpresas()
+  loadStepOwner()
   let reloadTimer = null
   const throttledReload = () => {
     if (reloadTimer) return
@@ -874,6 +933,7 @@ onMounted(() => {
   }
   socketStore.on('process:created', throttledReload)
   socketStore.on('process:deleted', throttledReload)
+  socketStore.on('step_owners:updated', onStepOwnerUpdated)
   window.addEventListener('beforeunload', flushSync)
   window.addEventListener('resize', updateScrollbarWidth)
   setTimeout(() => {
@@ -886,6 +946,7 @@ onUnmounted(() => {
   clearInterval(clockTimer)
   socketStore.off('process:created')
   socketStore.off('process:deleted')
+  socketStore.off('step_owners:updated', onStepOwnerUpdated)
   window.removeEventListener('beforeunload', flushSync)
   window.removeEventListener('resize', updateScrollbarWidth)
   flushSync()

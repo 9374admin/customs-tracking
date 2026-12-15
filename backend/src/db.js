@@ -133,6 +133,11 @@ const SQLITE_SCHEMA = `
     uploaded_by INTEGER REFERENCES users(id),
     uploaded_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `;
 
 const PG_SCHEMA = `
@@ -256,6 +261,11 @@ const PG_SCHEMA = `
     uploaded_by INTEGER REFERENCES users(id),
     uploaded_at TEXT NOT NULL DEFAULT NOW()
   );
+  CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT NOW()
+  );
 `;
 
 async function initDB() {
@@ -294,6 +304,9 @@ async function initDB() {
   if (!colNames.includes('entregue_date')) {
     await driver.exec('ALTER TABLE processes ADD COLUMN entregue_date TEXT DEFAULT \'\'');
   }
+  if (!colNames.includes('category')) {
+    await driver.exec('ALTER TABLE processes ADD COLUMN category TEXT DEFAULT \'\'');
+  }
 
   const exportCols = await driver.tableInfo('export_processes');
   const exportColNames = exportCols.map(c => c.name);
@@ -308,6 +321,20 @@ async function initDB() {
   }
   if (!exportColNames.includes('obs')) {
     await driver.exec('ALTER TABLE export_processes ADD COLUMN obs TEXT DEFAULT \'\'');
+  }
+  if (!exportColNames.includes('category')) {
+    await driver.exec('ALTER TABLE export_processes ADD COLUMN category TEXT DEFAULT \'\'');
+  }
+
+  const stepOwnerExists = await driver.get('SELECT key FROM app_settings WHERE key = ?', ['step_owners']);
+  if (!stepOwnerExists) {
+    const ALL_COLS = ['talex', 'transporte', 'licenca_aprovacao', 'cnca', 'legalizacao', 'delivery', 'du', 'nota_cnca', 'recibo', 'inspecao', 'detencao', 'sobrestadia', 'porto', 'terminal', 'entregue_date', 'entregue'];
+    const initVal = JSON.stringify(Object.fromEntries(ALL_COLS.map(c => [c, '同步'])));
+    if (driver.isPostgres) {
+      await driver.run("INSERT INTO app_settings (key, value, updated_at) VALUES ('step_owners', ?, NOW())", [initVal]);
+    } else {
+      await driver.run("INSERT INTO app_settings (key, value, updated_at) VALUES ('step_owners', ?, datetime('now'))", [initVal]);
+    }
   }
 }
 
